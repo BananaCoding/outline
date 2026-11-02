@@ -1,0 +1,14 @@
+{
+  "healthchecks": {
+    "web": [
+      {
+        "type": "startup",
+        "name": "outline health",
+        "path": "/_health",
+        "attempts": 30,
+        "wait": 5,
+        "timeout": 5
+      }
+    ]
+  }
+}
