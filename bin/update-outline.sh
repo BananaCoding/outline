@@ -7,7 +7,10 @@
 #   2. Pick the tag: the one given as $1, or the latest stable upstream tag.
 #   3. Merge the upstream tag into develop. On conflicts, stop and leave
 #      them in place so you can fix them.
-#   4. Ask for confirmation, then push: git push origin develop <tag>.
+#   4. Regenerate .dokku/Dockerfile from the upstream Dockerfile.base +
+#      Dockerfile (bin/build-dokku-dockerfile.sh). If it changed, show the
+#      diff and commit it separately.
+#   5. Ask for confirmation, then push: git push origin develop <tag>.
 #
 # It does NOT back up or deploy. When you are ready:
 #   bin/backup-outline.sh
@@ -44,7 +47,7 @@ for remote in "$UPSTREAM" origin; do
   git remote get-url "$remote" >/dev/null 2>&1 || fail "No git remote '$remote'."
 done
 
-echo "1/4 Checking the repo..."
+echo "1/5 Checking the repo..."
 [ "$(git symbolic-ref --short HEAD)" = "$BRANCH" ] || fail "Switch to '$BRANCH' first."
 [ -z "$(git status --porcelain)" ] || fail "Working tree is not clean. Commit or stash first."
 git fetch --quiet origin "$BRANCH"
@@ -53,7 +56,7 @@ AHEAD=$(git rev-list --count "origin/$BRANCH..HEAD")
 [ "$BEHIND" -eq 0 ] || fail "$BRANCH is $BEHIND commit(s) behind origin/$BRANCH. Pull first."
 [ "$AHEAD" -eq 0 ] || fail "$BRANCH has $AHEAD unpushed commit(s). Push them first."
 
-echo "2/4 Picking the version..."
+echo "2/5 Picking the version..."
 TAG="${1:-$("$REPO_ROOT/bin/check-outline-version.sh" --latest)}"
 [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "'$TAG' is not a stable tag like v1.2.3."
 CURRENT=$(jq -r .version package.json)
@@ -69,7 +72,7 @@ echo "    $CURRENT -> $TARGET"
 git fetch --quiet --no-tags "$UPSTREAM" "refs/tags/$TAG:refs/tags/$TAG" \
   || fail "Could not fetch $TAG from '$UPSTREAM'."
 
-echo "3/4 Merging $TAG into $BRANCH..."
+echo "3/5 Merging $TAG into $BRANCH..."
 BEFORE=$(git rev-parse HEAD)
 if ! git merge --no-ff --no-edit -m "chore: Merge upstream Outline $TAG" "$TAG"; then
   CONFLICTS=$(git diff --name-only --diff-filter=U)
@@ -82,7 +85,8 @@ if ! git merge --no-ff --no-edit -m "chore: Merge upstream Outline $TAG" "$TAG";
   echo "    1. Fix the files above" >&2
   echo "    2. git add <files>" >&2
   echo "    3. git commit --no-edit" >&2
-  echo "    4. git push origin $BRANCH $TAG" >&2
+  echo "    4. bin/build-dokku-dockerfile.sh, then commit .dokku/Dockerfile if it changed" >&2
+  echo "    5. git push origin $BRANCH $TAG" >&2
   echo "To cancel instead: git merge --abort" >&2
   exit 2
 fi
@@ -91,8 +95,21 @@ fi
 
 echo
 echo "Merged. Commits added from upstream: $(git rev-list --count "$BEFORE..HEAD")"
+
+echo "4/5 Regenerating .dokku/Dockerfile..."
+"$REPO_ROOT/bin/build-dokku-dockerfile.sh" \
+  || fail "Could not regenerate .dokku/Dockerfile. The merge is still on local $BRANCH. Fix the script, then run it again."
+if [ -n "$(git status --porcelain -- .dokku/Dockerfile)" ]; then
+  git --no-pager diff -- .dokku/Dockerfile
+  git add .dokku/Dockerfile
+  git commit --quiet -m "build(dokku): Regenerate Dockerfile for Outline $TAG"
+  echo "    Committed the new .dokku/Dockerfile."
+else
+  echo "    No change."
+fi
+
 echo
-echo "4/4 Push to GitHub: git push origin $BRANCH $TAG"
+echo "5/5 Push to GitHub: git push origin $BRANCH $TAG"
 read -r -p "Push now? [y/N] " ANSWER
 if [ "$ANSWER" != "y" ] && [ "$ANSWER" != "Y" ]; then
   echo "Not pushed. The merge is only local."

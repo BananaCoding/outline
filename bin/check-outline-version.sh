@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
 # Compare the Outline version on our branch with the latest stable
-# upstream release. Read-only: it only lists remote tags, it does not
-# fetch, merge or change anything.
+# upstream release. Also warn when .dokku/Dockerfile on the branch does not
+# match the upstream Dockerfile.base + Dockerfile. Read-only: it only lists
+# remote tags, it does not fetch, merge or change anything.
 #
 # Stable = tags like v1.2.3. Pre-releases (v1.2.3-0, v1.2.3-beta) are skipped.
 #
@@ -52,6 +53,11 @@ LATEST="${LATEST_TAG#v}"
 
 echo "Current ($BRANCH): $CURRENT"
 echo "Latest stable:     $LATEST"
+
+# Warn only: the exit code stays about the Outline version.
+if ! DOKKU_CHECK=$(bin/build-dokku-dockerfile.sh --check "$BRANCH" 2>&1); then
+  echo "WARNING ($BRANCH): $DOKKU_CHECK"
+fi
 
 if [ "$CURRENT" = "$LATEST" ]; then
   echo "Up to date."
