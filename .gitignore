@@ -23,3 +23,6 @@ data/*
 !.yarn/releases
 .yarn/releases
 !.yarn/sdks
+
+# Local backups (bin/backup-outline.sh)
+tmp/
