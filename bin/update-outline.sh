@@ -7,7 +7,7 @@
 #   2. Pick the tag: the one given as $1, or the latest stable upstream tag.
 #   3. Merge the upstream tag into develop. On conflicts, stop and leave
 #      them in place so you can fix them.
-#   4. Ask for confirmation, then push: git push origin develop.
+#   4. Ask for confirmation, then push: git push origin develop <tag>.
 #
 # It does NOT back up or deploy. When you are ready:
 #   bin/backup-outline.sh
@@ -82,7 +82,7 @@ if ! git merge --no-ff --no-edit -m "chore: Merge upstream Outline $TAG" "$TAG";
   echo "    1. Fix the files above" >&2
   echo "    2. git add <files>" >&2
   echo "    3. git commit --no-edit" >&2
-  echo "    4. git push origin $BRANCH" >&2
+  echo "    4. git push origin $BRANCH $TAG" >&2
   echo "To cancel instead: git merge --abort" >&2
   exit 2
 fi
@@ -92,15 +92,15 @@ fi
 echo
 echo "Merged. Commits added from upstream: $(git rev-list --count "$BEFORE..HEAD")"
 echo
-echo "4/4 Push to GitHub: git push origin $BRANCH"
+echo "4/4 Push to GitHub: git push origin $BRANCH $TAG"
 read -r -p "Push now? [y/N] " ANSWER
 if [ "$ANSWER" != "y" ] && [ "$ANSWER" != "Y" ]; then
   echo "Not pushed. The merge is only local."
-  echo "Push later: git push origin $BRANCH"
+  echo "Push later: git push origin $BRANCH $TAG"
   echo "Or undo it: git reset --hard $BEFORE"
   exit 0
 fi
-git push origin "$BRANCH" || fail "Push failed. The merge is still on local $BRANCH."
+git push origin "$BRANCH" "refs/tags/$TAG" || fail "Push failed. The merge is still on local $BRANCH."
 
 echo
 echo "Done: $BRANCH is on Outline $TARGET."
